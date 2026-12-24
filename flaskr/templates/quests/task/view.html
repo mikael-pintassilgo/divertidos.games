@@ -1,24 +1,121 @@
 {% extends 'base.html' %}
+{% from 'quests/_macros.html' import
+     language_switcher, progress_badge, labeled, hints_block,
+     answer_bar, next_bar, icon_check, sync_notice
+   with context %}
+
+{% block title %}{{ quest.title }}{% endblock %}
 
 {% block header %}
-  <h1>{% block title %}{{ task['q_title'] }}{% endblock %}</h1>
+  <!-- div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+    <a
+      class="link-dark link-underline-opacity-25"
+      href="{{ url_for('quests.view', quest_id=quest.id) }}"
+    >← {{ quest.title }}</a>
+    {{ language_switcher() }}
+  </div -->
 {% endblock %}
 
 {% block content %}
-    <label for="description">Riddle:</label>
-    <div name="description" id="description">{{ request.form['description'] or task['description'] }}</div>
-    <br/>
-    
-    <form method="post">
-        <fieldset class="uk-fieldset">
+  <div class="row justify-content-center mb-5">
+    <div class="col-12 col-md-8 col-lg-6 col-xl-5">
+      {# «Экран телефона»: чёрная шапка, белое поле, серая нижняя полоса #}
+      <main class="card rounded-4 overflow-hidden border-2 border-dark">
+        <h1 class="card-header bg-black text-white text-uppercase text-center
+                   fs-6 py-3 mb-0">
+          {{ quest.title }}
+        </h1>
 
-        <div class="uk-margin">
-            <label for="player_answer"><span class="uk-label">Answer</span></label>
-            <input class="uk-input" name="player_answer" id="player_answer" value="{{ request.form['player_answer'] }}" required>
-        </div>
-        </fieldset>
-    </form>
+        {% if step == 'done' %}
+          {# ---- Квест пройден: поздравление и фанфары ------------------ #}
+          <div class="card-body text-center py-5">
+            <div class="display-4 mb-3" aria-hidden="true">🎉 🎺 🎉</div>
+            <h2 class="h3">{{ qt('finish_title') }}</h2>
+            <p class="mb-2">{{ qt('finish_text') }}</p>
+            <p class="fw-semibold mb-4">
+              {{ qt('finish_score', n=quest_points, max=quest_points_max) }}
+            </p>
+            <button
+              type="button"
+              id="fanfare-button"
+              class="btn btn-outline-dark btn-sm mb-4"
+            >🔊 {{ qt('play_fanfare') }}</button>
+            <div class="mb-4">
+              <a
+                class="btn btn-dark btn-lg px-4"
+                href="{{ url_for('quests.index') }}"
+              >{{ qt('back_to_list') }}</a>
+            </div>
+            <div class="text-start">{{ sync_notice() }}</div>
+          </div>
 
-    <br/>
+        {% elif step == 'riddle_ok' %}
+          {# ---- Загадка отгадана --------------------------------------- #}
+          <div class="card-body text-center d-flex flex-column
+                      justify-content-center py-5">
+            <p class="fs-5 mb-1">{{ qt('correct') }}</p>
+            <p class="text-secondary mb-3">
+              {{ qt('points_earned', n=gain, max=quest_step_points) }}
+            </p>
+            <div class="text-dark">{{ icon_check() }}</div>
+            {% if photo %}
+              <img
+                src="{{ photo }}"
+                alt=""
+                class="img-fluid rounded mt-4 mx-auto"
+              >
+            {% endif %}
+          </div>
+          {{ next_bar() }}
 
+        {% elif step == 'fact' %}
+          {# ---- Информация после задания ------------------------------- #}
+          {{ progress_badge(step_number, steps_total, quest_points) }}
+          {% if photo %}
+            <img src="{{ photo }}" alt="" class="img-fluid w-100">
+          {% endif %}
+          <div class="card-body py-4">
+            <h2 class="h6 text-danger text-decoration-underline">
+              {{ qt('fact') }}
+            </h2>
+            <p>{{ texts.fact }}</p>
+            <p class="small text-success fw-semibold">
+              +{{ gain }} {{ qt('points') }}
+            </p>
+            {% if texts.season %}
+              <p class="small text-secondary mb-0">
+                {{ qt('season') }}: {{ texts.season }}
+              </p>
+            {% endif %}
+          </div>
+          {{ next_bar() }}
+
+        {% else %}
+          {# ---- Загадка (riddle) или дополнительное задание (task) ----- #}
+          {{ progress_badge(step_number, steps_total, quest_points) }}
+          <div class="card-body pb-4">
+            {{ labeled(
+              qt('riddle') if step == 'riddle' else qt('task'),
+              texts.question
+            ) }}
+            {{ hints_block(shown_hints, hints_total) }}
+            {% if wrong %}
+              <div class="alert alert-warning py-2 mb-0" role="alert">
+                {{ qt('wrong') }}
+              </div>
+            {% endif %}
+          </div>
+          {{ answer_bar() }}
+        {% endif %}
+      </main>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {% if step == 'done' %}
+    <script
+      src="{{ url_for('static', filename='js/quest-fanfare.js') }}"
+    ></script>
+  {% endif %}
 {% endblock %}

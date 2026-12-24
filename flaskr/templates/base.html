@@ -1,122 +1,223 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ quest_lang | default('en') }}">
 <head>
   <!-- Google Tag Manager -->
-  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-TZP58CG9');</script>
+  <script>
+    (function (window, document, script, layer, id) {
+      window[layer] = window[layer] || [];
+      window[layer].push({
+        'gtm.start': new Date().getTime(),
+        event: 'gtm.js'
+      });
+      const firstScript = document.getElementsByTagName(script)[0];
+      const tag = document.createElement(script);
+      const dataLayer = layer !== 'dataLayer' ? '&l=' + layer : '';
+      tag.async = true;
+      tag.src =
+        'https://www.googletagmanager.com/gtm.js?id=' + id + dataLayer;
+      firstScript.parentNode.insertBefore(tag, firstScript);
+    })(window, document, 'script', 'dataLayer', 'GTM-TZP58CG9');
+  </script>
   <!-- End Google Tag Manager -->
 
-  <title>{% block title %}{% endblock %} - game design gym</title>
+  <title>
+    {% block title %}{% endblock %} - game design gym
+  </title>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <link href="{{ url_for('static', filename='bootstrap-5-3-3-dist/css/bootstrap.min.css') }}" rel="stylesheet"></link>
-  <link href="{{ url_for('static', filename='css/nested_lists_style.css') }}" rel="stylesheet"></link>
-  <link href="{{ url_for('static', filename='css/common_variants.css') }}" rel="stylesheet"></link>
-  <!-- link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" -->
-  <!-- script src="{{ url_for('static', filename='bootstrap-5.3.3-dist/js/bootstrap.min.js') }}"></script -->
+  <link
+    href="{{ url_for(
+      'static',
+      filename='bootstrap-5-3-3-dist/css/bootstrap.min.css'
+    ) }}"
+    rel="stylesheet"
+  >
+  <link
+    href="{{ url_for('static', filename='css/nested_lists_style.css') }}"
+    rel="stylesheet"
+  >
+  <link
+    href="{{ url_for('static', filename='css/common_variants.css') }}"
+    rel="stylesheet"
+  >
+  {# css/quests.css удалён: квесты оформлены классами Bootstrap. #}
 </head>
 <body>
   <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TZP58CG9"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <noscript>
+    <iframe
+      src="https://www.googletagmanager.com/ns.html?id=GTM-TZP58CG9"
+      height="0"
+      width="0"
+      style="display:none;visibility:hidden"
+    ></iframe>
+  </noscript>
   <!-- End Google Tag Manager (noscript) -->
-  
+
   <div class="container">
-    
-    <nav class="navbar sticky-top navbar-expand-lg bg-dark" data-bs-theme="dark">
+
+    <nav
+      class="navbar sticky-top navbar-expand-lg bg-dark"
+      data-bs-theme="dark"
+    >
       <div class="container-fluid">
-        <a class="navbar-brand d-flex align-items-center gap-2 mx-auto p-2" href="{{ url_for('index') }}">
-          <img 
-            src="{{ url_for('static', filename='svg/GDGym_Logo.svg') }}" 
-            alt="Game Design Gym Logo" 
-            height="30" 
+        <a
+          class="navbar-brand d-flex align-items-center gap-2 mx-auto p-2"
+          href="{{ url_for('index') }}"
+        >
+          <img
+            src="{{ url_for('static', filename='svg/GDGym_Logo.svg') }}"
+            alt="Game Design Gym Logo"
+            height="30"
             class="d-inline-block align-text-top"
           >
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#navbarSupportedContent"
+          aria-controls="navbarSupportedContent"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarSupportedContent">
           <ul class="navbar-nav me-auto mb-2 mb-lg-0">
             <li class="nav-item">
-              <a class="nav-link {% block games_active %}{% endblock %}" aria-current="page" href="{{ url_for('games.index') }}">Games</a>
+              <a
+                class="nav-link {% block games_active %}{% endblock %}"
+                aria-current="page"
+                href="{{ url_for('games.index') }}"
+              >Games</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block elements_active %}{% endblock %}" href="{{ url_for('blog.index') }}">Elements</a>
+              <a
+                class="nav-link {% block elements_active %}{% endblock %}"
+                href="{{ url_for('blog.index') }}"
+              >Elements</a>
             </li>
             <!--
             <li class="nav-item">
-              <a class="nav-link {% block tags_active %}{% endblock %}" href="{{ url_for('tags.index') }}">Tags</a>
+              <a
+                class="nav-link {% block tags_active %}{% endblock %}"
+                href="{{ url_for('tags.index') }}"
+              >Tags</a>
             </li>
             -->
             <li class="nav-item">
-              <a class="nav-link {% block challenges_active %}{% endblock %}" href="{{ url_for('challenges.index') }}">Challenges</a>
+              <a
+                class="nav-link {% block challenges_active %}{% endblock %}"
+                href="{{ url_for('challenges.index') }}"
+              >Challenges</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block services_active %}{% endblock %}" href="{{ url_for('services.index') }}">Services</a>
+              <a
+                class="nav-link {% block quests_active %}{% endblock %}"
+                href="{{ url_for('quests.index') }}"
+              >Quests</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block contacts_active %}{% endblock %}" href="{{ url_for('contacts.index') }}">Contacts</a>
+              <a
+                class="nav-link {% block services_active %}{% endblock %}"
+                href="{{ url_for('services.index') }}"
+              >Services</a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% block contacts_active %}{% endblock %}"
+                href="{{ url_for('contacts.index') }}"
+              >Contacts</a>
             </li>
           </ul>
           <!--
           <form class="d-flex" role="search">
-            <input class="form-control me-2" type="search" placeholder="Search" aria-label="Search">
+            <input
+              class="form-control me-2"
+              type="search"
+              placeholder="Search"
+              aria-label="Search"
+            >
             <button class="btn btn-outline-info" type="submit">Search</button>
           </form>
           -->
           {% if current_user.is_authenticated %}
           <ul class="navbar-nav d-flex justify-content-end ms-2">
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('profiles.index') }}">{{ current_user.username }}</a></li>
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.logout') }}">Log Out</a>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('profiles.index') }}">
+                {{ current_user.username }}
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('auth.logout') }}">
+                Log Out
+              </a>
+            </li>
           </ul>
           {% else %}
           <ul class="navbar-nav d-flex justify-content-end ms-2">
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Log In</a>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('auth.login') }}">
+                Log In
+              </a>
+            </li>
           </ul>
           <ul class="navbar-nav d-flex justify-content-end ms-2">
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('auth.register') }}">
+                Register
+              </a>
+            </li>
           </ul>
           {% endif %}
         </div>
       </div>
     </nav>
-    
+
     <div class="row">
       <div class='col-auto'>
         {% block breadcrumb %}{% endblock %}
       </div>
     </div>
-    
+
     <div class="row justify-content-md-start">
-      
+
       <div class='col-auto'></div>
-      
-      <div class="col-auto flex-fill">  
+
+      <div class="col-auto flex-fill">
         <header class="mt-3">
           {% block header %}{% endblock %}
         </header>
         {% for message in get_flashed_messages() %}
-          <div class="alert alert-primary alert-dismissible fade show" role="alert" id="auto-dismiss-alert">
+          <div
+            class="alert alert-primary alert-dismissible fade show"
+            role="alert"
+            id="auto-dismiss-alert"
+          >
               {{ message }}
               <!-- The close button (cross) -->
-              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close"
+              ></button>
           </div>
         {% endfor %}
         {% block content %}{% endblock %}
       </div>
 
       <div class='col-auto'></div>
-      
+
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='js/work-with-coockies.js') }}"></script>
-  <script>      
+  <script
+    src="{{ url_for('static', filename='js/work-with-coockies.js') }}"
+  ></script>
+  <script>
     function tagOnClickGeneral(tag_title) {
       tags = getCookie('tags');
       if (tags == null) {
@@ -127,7 +228,7 @@
       } else if (tags.length == 0) {
         setCookie('tags', tag_title, 0)
       }
-      window.location.href = "{{ url_for('index') }}"; //+ "?tag=" + tag_title;
+      window.location.href = "{{ url_for('index') }}";
     }
 
     function tagCloseOnClickGeneral(tag_title) {
@@ -144,24 +245,32 @@
         } else {
           tags = tags.replace('%%' + tag_title, '')
         }
-        
+
         setCookie('tags', tags, 0)
       }
-      window.location.href = "{{ url_for('index') }}"; // + "?tag=" + tag_title;
+      window.location.href = "{{ url_for('index') }}";
     }
 
     function clearTags() {
       setCookie('tags', '', 0)
     }
   </script>
-  <!-- script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script -->
-  <script src="{{ url_for('static', filename='bootstrap-5-3-3-dist/js/bootstrap.bundle.min.js') }}"></script>
+  <!-- Optional Bootstrap CDN reference -->
+  <script
+    src="{{ url_for(
+      'static',
+      filename='bootstrap-5-3-3-dist/js/bootstrap.bundle.min.js'
+    ) }}"
+  ></script>
 
-  <!-- 2. The JavaScript for the 10-Second Timer -->
+  {# Скрипты отдельных страниц (например, фанфары в квестах). #}
+  {% block scripts %}{% endblock %}
+
+  <!-- JavaScript for the alert timer -->
   <script>
       document.addEventListener("DOMContentLoaded", function () {
           const alertElement = document.getElementById("auto-dismiss-alert");
-          
+
           if (alertElement) {
               setTimeout(() => {
                   // Check if Bootstrap's JS is available to close it smoothly
@@ -169,13 +278,14 @@
                       const bsAlert = new bootstrap.Alert(alertElement);
                       bsAlert.close();
                   } else {
-                      // Fallback if Bootstrap JS isn't loaded: use a standard CSS fade & remove
+                      // Fade and remove the alert if Bootstrap is unavailable.
                       alertElement.style.transition = "opacity 0.5s ease";
                       alertElement.style.opacity = "0";
                       setTimeout(() => alertElement.remove(), 500);
                   }
-              }, 10000); // 10000 milliseconds = 10 seconds
+              }, 10000); // 10 seconds
           }
       });
   </script>
 </body>
+</html>

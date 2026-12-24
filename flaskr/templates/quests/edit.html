@@ -1,0 +1,340 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit: {{ quest_title }}{% endblock %}
+
+{# ---------------------------------------------------------------------------
+   Макросы формы. Значение поля — то, что игрок отправил (если форма вернулась
+   с ошибкой), иначе — значение из БД. #}
+{% macro value(name, default) -%}
+  {{ request.form.get(name, default if default is not none else '') }}
+{%- endmacro %}
+
+{# Поля одной группы: <prefix>-<поле>-<язык>. specs: (поле, подпись, вид). #}
+{% macro language_fields(prefix, texts, specs) %}
+  {% for code, language in quest_languages.items() %}
+    <details class="border rounded mb-2" {% if code == 'en' %}open{% endif %}>
+      <summary class="px-3 py-2 fw-semibold">
+        {{ language.flag }} {{ language.name }}{% if code == 'en' %} *{% endif %}
+      </summary>
+      <div class="p-3 pt-1">
+        {% for field, label, kind in specs %}
+          {% set name = prefix ~ '-' ~ field ~ '-' ~ code %}
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="{{ name }}">
+              {{ label }}
+            </label>
+            {% if kind == 'area' %}
+              <textarea
+                id="{{ name }}"
+                name="{{ name }}"
+                class="form-control"
+                rows="2"
+              >{{ value(name, texts[code][field]) }}</textarea>
+            {% else %}
+              <input
+                id="{{ name }}"
+                name="{{ name }}"
+                class="form-control"
+                value="{{ value(name, texts[code][field]) }}"
+              >
+            {% endif %}
+          </div>
+        {% endfor %}
+        {% if code != 'en' %}
+          <div class="form-text">
+            Empty fields show the English text.
+          </div>
+        {% endif %}
+      </div>
+    </details>
+  {% endfor %}
+{% endmacro %}
+
+{# Фото: текущее, загрузка нового, удаление. #}
+{% macro photo_fields(prefix, current) %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ prefix }}-image-file">Photo</label>
+    {% if current %}
+      {% set url = quest_photo(current) %}
+      <div class="d-flex align-items-center gap-3 mb-2">
+        {% if url %}
+          <img src="{{ url }}" alt="" class="rounded" height="64">
+        {% endif %}
+        <code>{{ current }}</code>
+        {% if not url %}<span class="text-danger small">file not found</span>{% endif %}
+        <div class="form-check ms-auto">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="{{ prefix }}-image-clear"
+            name="{{ prefix }}-image-clear"
+            value="1"
+            {% if request.form.get(prefix ~ '-image-clear') %}checked{% endif %}
+          >
+          <label class="form-check-label" for="{{ prefix }}-image-clear">
+            Remove photo
+          </label>
+        </div>
+      </div>
+    {% endif %}
+    <input
+      type="file"
+      class="form-control"
+      id="{{ prefix }}-image-file"
+      name="{{ prefix }}-image-file"
+      accept=".jpg,.jpeg,.png,.webp"
+    >
+    <div class="form-text">
+      jpg, png or webp, up to 5 MB. Optional: without a photo nothing is shown.
+    </div>
+  </div>
+{% endmacro %}
+
+{% set CHALLENGE_SPECS = [
+  ('question', 'Task', 'area'),
+  ('hint1', 'Hint 1', 'input'),
+  ('hint2', 'Hint 2', 'input'),
+  ('hint3', 'Hint 3', 'input'),
+  ('answers', 'Accepted answers, separated by |', 'input'),
+  ('fact', 'Interesting fact (shown after the task)', 'area'),
+  ('season', 'Best season', 'input'),
+] %}
+{% set RIDDLE_SPECS = [
+  ('question', 'Riddle', 'area'),
+  ('hint1', 'Hint 1', 'input'),
+  ('hint2', 'Hint 2', 'input'),
+  ('hint3', 'Hint 3', 'input'),
+  ('answers', 'Accepted answers, separated by |', 'input'),
+] %}
+
+{% macro challenge_block(c) %}
+  {% set p = 'c-' ~ c.key %}
+  <div class="card mb-3 border-secondary" data-block>
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span>Task {% if c.id %}#{{ c.id }}{% else %}(new){% endif %}</span>
+      {% if c.id %}
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="{{ p }}-delete"
+            name="{{ p }}-delete"
+            value="1"
+            data-delete="task"
+            {% if request.form.get(p ~ '-delete') %}checked{% endif %}
+          >
+          <label class="form-check-label text-danger" for="{{ p }}-delete">
+            Delete task
+          </label>
+        </div>
+      {% else %}
+        <button type="button" class="btn btn-sm btn-outline-danger" data-remove>
+          Remove
+        </button>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      <input type="hidden" name="{{ p }}-riddle" value="{{ c.riddle_key }}">
+      {{ photo_fields(p, c.image) }}
+      {{ language_fields(p, c.texts, CHALLENGE_SPECS) }}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro riddle_block(r) %}
+  {% set p = 'r-' ~ r.key %}
+  <div class="card mb-4 border-dark" data-block>
+    <div class="card-header bg-dark text-white d-flex
+                justify-content-between align-items-center">
+      <strong>Riddle {% if r.id %}#{{ r.id }}{% else %}(new){% endif %}</strong>
+      {% if r.id %}
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="{{ p }}-delete"
+            name="{{ p }}-delete"
+            value="1"
+            data-delete="riddle"
+            {% if request.form.get(p ~ '-delete') %}checked{% endif %}
+          >
+          <label class="form-check-label" for="{{ p }}-delete">
+            Delete riddle and its tasks
+          </label>
+        </div>
+      {% else %}
+        <button type="button" class="btn btn-sm btn-outline-light" data-remove>
+          Remove
+        </button>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      <div class="mb-3" style="max-width: 12rem">
+        <label class="form-label" for="{{ p }}-order">Order in the quest</label>
+        <input
+          type="number"
+          min="1"
+          class="form-control"
+          id="{{ p }}-order"
+          name="{{ p }}-order"
+          value="{{ value(p ~ '-order', r.order) }}"
+        >
+      </div>
+      {{ photo_fields(p, r.image) }}
+      {{ language_fields(p, r.texts, RIDDLE_SPECS) }}
+
+      <h3 class="h6 mt-4">Tasks after this riddle</h3>
+      <p class="form-text mt-0">
+        If there are several tasks, the player gets one of them at random.
+      </p>
+      <div data-challenges="{{ r.key }}">
+        {% for c in r.challenges %}{{ challenge_block(c) }}{% endfor %}
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-dark"
+        data-add="challenge"
+        data-riddle="{{ r.key }}"
+      >+ Add task</button>
+    </div>
+  </div>
+{% endmacro %}
+
+{% block header %}
+  <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+    <h1 class="h3 mb-0">Edit: {{ quest_title }}</h1>
+    <a
+      class="link-dark link-underline-opacity-25"
+      href="{{ url_for('quests.view', quest_id=quest.id) }}"
+    >← Back to the quest</a>
+  </div>
+{% endblock %}
+
+{% block content %}
+  <form
+    method="post"
+    enctype="multipart/form-data"
+    class="mb-5"
+    id="quest-edit-form"
+  >
+    {# ---- Квест ---------------------------------------------------------- #}
+    <section class="card mb-4">
+      <h2 class="card-header h5">Quest</h2>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label for="q-city_id" class="form-label">City</label>
+            <select id="q-city_id" name="q-city_id" class="form-select">
+              {% set selected = request.form.get('q-city_id', quest.city_id|string) %}
+              {% for city in cities %}
+                <option
+                  value="{{ city.id }}"
+                  {% if selected == city.id|string %}selected{% endif %}
+                >{{ city.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="q-slug" class="form-label">Slug</label>
+            <input
+              id="q-slug"
+              name="q-slug"
+              class="form-control"
+              value="{{ value('q-slug', quest.slug) }}"
+            >
+          </div>
+          <div class="col-4">
+            <label for="q-price" class="form-label">Price, €</label>
+            <input
+              id="q-price"
+              name="q-price"
+              class="form-control"
+              inputmode="decimal"
+              value="{{ value('q-price', quest.price) }}"
+            >
+            <div class="form-text">Empty or 0 = free.</div>
+          </div>
+          <div class="col-4">
+            <label for="q-distance_m" class="form-label">Length, m</label>
+            <input
+              id="q-distance_m"
+              name="q-distance_m"
+              class="form-control"
+              inputmode="numeric"
+              value="{{ value('q-distance_m', quest.distance_m) }}"
+            >
+          </div>
+          <div class="col-4">
+            <label for="q-duration_min" class="form-label">Time, min</label>
+            <input
+              id="q-duration_min"
+              name="q-duration_min"
+              class="form-control"
+              inputmode="numeric"
+              value="{{ value('q-duration_min', quest.duration_min) }}"
+            >
+          </div>
+        </div>
+        {{ photo_fields('q', quest.image) }}
+        {{ language_fields('q', quest_texts, [
+          ('title', 'Title', 'input'),
+          ('description', 'Short description', 'area'),
+          ('route', 'Route description', 'area'),
+          ('start_point', 'Start point', 'input'),
+        ]) }}
+      </div>
+    </section>
+
+    {# ---- Город ---------------------------------------------------------- #}
+    <section class="card mb-4">
+      <h2 class="card-header h5">City names</h2>
+      <div class="card-body">
+        <p class="form-text mt-0">
+          The city is shared by all its quests: changing a name here changes it
+          for every quest of the city.
+        </p>
+        {% for code, language in quest_languages.items() %}
+          <div class="row g-2 align-items-center mb-2">
+            <label
+              class="col-4 col-md-2 col-form-label"
+              for="city-name-{{ code }}"
+            >{{ language.flag }} {{ language.name }}{% if code == 'en' %} *{% endif %}</label>
+            <div class="col-8 col-md-6">
+              <input
+                id="city-name-{{ code }}"
+                name="city-name-{{ code }}"
+                class="form-control"
+                value="{{ value('city-name-' ~ code, city_names[code]) }}"
+              >
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    {# ---- Загадки и задания --------------------------------------------- #}
+    <h2 class="h5">Riddles and tasks</h2>
+    <div id="riddles">
+      {% for r in riddles %}{{ riddle_block(r) }}{% endfor %}
+    </div>
+    <button type="button" class="btn btn-outline-dark mb-4" data-add="riddle">
+      + Add riddle
+    </button>
+
+    {# Шаблоны новых блоков: __KEY__ заменяется скриптом на n1, n2… #}
+    <template id="tpl-riddle">{{ riddle_block(blank_riddle) }}</template>
+    <template id="tpl-challenge">{{ challenge_block(blank_challenge) }}</template>
+
+    <div class="sticky-bottom bg-body border-top py-3 d-flex gap-3">
+      <button type="submit" class="btn btn-dark px-4">Save</button>
+      <a
+        class="btn btn-outline-secondary"
+        href="{{ url_for('quests.view', quest_id=quest.id) }}"
+      >Cancel</a>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/quest-edit.js') }}"></script>
+{% endblock %}

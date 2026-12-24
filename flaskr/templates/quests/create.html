@@ -1,58 +1,195 @@
 {% extends 'base.html' %}
 
-{% block content %}
-<div class="uk-container">  
-  <div class="uk-width-1-1">
-    <form method="post">
-      <fieldset class="uk-fieldset">
+{% block title %}New quest{% endblock %}
 
-        <legend class="uk-legend">New Quest</legend>
-        
-        <div class="uk-margin">
-          <label for="city"><span class="uk-label">City</span></label>
-          <input class="uk-input" name="city" id="city" value="{{ request.form['city'] }}" required>
-        </div>
-
-        <div class="uk-margin">
-          <label for="title"><span class="uk-label">Title</span></label>
-          <input class="uk-input" name="title" id="title" value="{{ request.form['title'] }}" required>
-        </div>
-
-        <div class="uk-margin">
-          <label for="description"><span class="uk-label">Description</span></label>
-          <textarea class="uk-textarea" name="description" id="description">{{ request.form['description'] }}</textarea>
-        </div>
-
-        <div class="uk-margin">
-          <label for="start_point"><span class="uk-label">Start Point</span></label>
-          <textarea class="uk-textarea" name="start_point" id="start_point">{{ request.form['start_point'] }}</textarea>
-        </div>
-
-        <div class="uk-margin">
-          <label for="static_link"><span class="uk-label">Static Link</span></label>
-          <textarea class="uk-textarea" name="static_link" id="static_link">{{ request.form['static_link'] }}</textarea>
-        </div>
-
-        <div class="uk-margin">
-          <label for="image_static_link"><span class="uk-label">Image Static Link</span></label>
-          <textarea class="uk-textarea" name="image_static_link" id="image_static_link">{{ request.form['image_static_link'] }}</textarea>
-        </div>
-
-        <div class="uk-margin">
-          <label for="price"><span class="uk-label">Price</span></label>
-          <textarea class="uk-textarea" name="price" id="price">{{ request.form['price'] }}</textarea>
-        </div>
-
-        <div class="uk-margin">
-          <label for="first_task_id"><span class="uk-label">First Task ID</span></label>
-          <textarea class="uk-textarea" name="first_task_id" id="first_task_id">{{ request.form['first_task_id'] }}</textarea>
-        </div>
-
-        <div class="uk-margin">
-          <input class="uk-button uk-button-primary" type="submit" value="Save">
-        </div>
-      </div>
-    </form>
+{% block header %}
+  <div class="d-flex justify-content-between align-items-center gap-3">
+    <h1 class="h2 mb-0">New quest</h1>
+    <a
+      class="link-dark link-underline-opacity-25"
+      href="{{ url_for('quests.index') }}"
+    >← {{ qt('back_to_list') }}</a>
   </div>
-</div>
+{% endblock %}
+
+{% block content %}
+  {% set form = request.form %}
+  <form
+    method="post"
+    enctype="multipart/form-data"
+    class="row g-3 my-3 mb-5"
+  >
+    {# ---- Общие данные ------------------------------------------------ #}
+    <div class="col-12 col-md-6">
+      <label for="city_id" class="form-label">City</label>
+      <select id="city_id" name="city_id" class="form-select">
+        <option value="">— new city (fill in the names below) —</option>
+        {% for city in cities %}
+          <option
+            value="{{ city.id }}"
+            {% if form.get('city_id') == city.id|string %}selected{% endif %}
+          >{{ city.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-12 col-md-6">
+      <label for="slug" class="form-label">Slug</label>
+      <input
+        id="slug"
+        name="slug"
+        class="form-control"
+        value="{{ form.get('slug', '') }}"
+        placeholder="made from the English title if empty"
+      >
+    </div>
+
+    <div class="col-6 col-md-3">
+      <label for="price" class="form-label">Price, €</label>
+      <input
+        id="price"
+        name="price"
+        class="form-control"
+        inputmode="decimal"
+        value="{{ form.get('price', '') }}"
+      >
+      <div class="form-text">Empty or 0 = free.</div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <label for="distance_m" class="form-label">Length, m</label>
+      <input
+        id="distance_m"
+        name="distance_m"
+        class="form-control"
+        inputmode="numeric"
+        value="{{ form.get('distance_m', '') }}"
+      >
+    </div>
+
+    <div class="col-6 col-md-3">
+      <label for="duration_min" class="form-label">Time, min</label>
+      <input
+        id="duration_min"
+        name="duration_min"
+        class="form-control"
+        inputmode="numeric"
+        value="{{ form.get('duration_min', '') }}"
+      >
+    </div>
+
+    <div class="col-12 col-md-3">
+      <label for="image" class="form-label">Photo</label>
+      <input
+        id="image"
+        name="image"
+        type="file"
+        class="form-control"
+        accept=".jpg,.jpeg,.png,.webp"
+      >
+      <div class="form-text">One photo, up to 5 MB.</div>
+    </div>
+
+    {# ---- Тексты по языкам ------------------------------------------- #}
+    <div class="col-12">
+      <ul class="nav nav-tabs" role="tablist">
+        {% for code, language in quest_languages.items() %}
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link {% if loop.first %}active{% endif %}"
+              id="tab-{{ code }}"
+              data-bs-toggle="tab"
+              data-bs-target="#pane-{{ code }}"
+              type="button"
+              role="tab"
+              aria-controls="pane-{{ code }}"
+              aria-selected="{{ 'true' if loop.first else 'false' }}"
+            >{{ language.flag }} {{ language.name }}{% if code == 'en' %} *{% endif %}</button>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="tab-content border border-top-0 rounded-bottom p-3">
+        {% for code, language in quest_languages.items() %}
+          <div
+            class="tab-pane fade {% if loop.first %}show active{% endif %}"
+            id="pane-{{ code }}"
+            role="tabpanel"
+            aria-labelledby="tab-{{ code }}"
+          >
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="title_{{ code }}" class="form-label">
+                  Title{% if code == 'en' %} *{% endif %}
+                </label>
+                <input
+                  id="title_{{ code }}"
+                  name="title_{{ code }}"
+                  class="form-control"
+                  value="{{ form.get('title_' ~ code, '') }}"
+                >
+                {% if code != 'en' %}
+                  <div class="form-text">
+                    Leave the title empty to show the English text instead.
+                  </div>
+                {% endif %}
+              </div>
+              <div class="col-12">
+                <label for="description_{{ code }}" class="form-label">
+                  Short description
+                </label>
+                <textarea
+                  id="description_{{ code }}"
+                  name="description_{{ code }}"
+                  class="form-control"
+                  rows="2"
+                >{{ form.get('description_' ~ code, '') }}</textarea>
+              </div>
+              <div class="col-12">
+                <label for="route_{{ code }}" class="form-label">
+                  Route description
+                </label>
+                <textarea
+                  id="route_{{ code }}"
+                  name="route_{{ code }}"
+                  class="form-control"
+                  rows="3"
+                >{{ form.get('route_' ~ code, '') }}</textarea>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="start_point_{{ code }}" class="form-label">
+                  Start point{% if code == 'en' %} *{% endif %}
+                </label>
+                <input
+                  id="start_point_{{ code }}"
+                  name="start_point_{{ code }}"
+                  class="form-control"
+                  value="{{ form.get('start_point_' ~ code, '') }}"
+                >
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="city_{{ code }}" class="form-label">
+                  New city name
+                </label>
+                <input
+                  id="city_{{ code }}"
+                  name="city_{{ code }}"
+                  class="form-control"
+                  value="{{ form.get('city_' ~ code, '') }}"
+                >
+                <div class="form-text">
+                  Only used when “new city” is selected.
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="form-text">* required</div>
+    </div>
+
+    <div class="col-12">
+      <button type="submit" class="btn btn-dark px-4">Save</button>
+    </div>
+  </form>
 {% endblock %}

@@ -1,0 +1,185 @@
+{# Общие кусочки страниц квестов. Подключение:
+   {% from 'quests/_macros.html' import language_switcher with context %} #}
+
+{# Иконки Bootstrap Icons (MIT) в виде inline-SVG: цвет берётся из
+   текста (currentColor), поэтому их можно красить классами text-*. #}
+{% macro icon_envelope() %}
+  <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"
+       fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M.05 3.555A2 2 0 0 1 2 2h12a2 2 0 0 1 1.95 1.555L8 8.414zM0 4.697v7.104l5.803-3.558zM6.761 8.83l-6.57 4.027A2 2 0 0 0 2 14h12a2 2 0 0 0 1.808-1.144l-6.57-4.027L8 9.586zm3.436-.586L16 11.803V4.697z"/>
+  </svg>
+{% endmacro %}
+
+{% macro icon_check() %}
+  <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"
+       fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z" stroke="currentColor" stroke-width="1"/>
+  </svg>
+{% endmacro %}
+
+
+{# Выбор языка. Выбор запоминается в cookie, поэтому все страницы
+   открываются на выбранном языке. #}
+{% macro language_switcher() %}
+  <div class="dropdown">
+    <button
+      class="btn btn-outline-dark btn-sm dropdown-toggle"
+      type="button"
+      data-bs-toggle="dropdown"
+      aria-expanded="false"
+      aria-label="{{ qt('language') }}"
+    >
+      {{ quest_languages[quest_lang].flag }}
+      {{ quest_languages[quest_lang].name }}
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      {% for code, language in quest_languages.items() %}
+        <li>
+          <a
+            class="dropdown-item {% if code == quest_lang %}active{% endif %}"
+            href="{{ url_for(
+              'quests.set_language', lang=code, next=request.full_path
+            ) }}"
+            lang="{{ code }}"
+          >
+            {{ language.flag }} {{ language.name }}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endmacro %}
+
+
+{# Синяя плашка «1 / 9   Очки: 0». #}
+{% macro progress_badge(current, total, points) %}
+  <div class="text-center my-3">
+    <span class="d-inline-block bg-info text-white px-4 py-2">
+      {{ current }} / {{ total }}
+      <span class="ms-3">{{ qt('points') }}: {{ points }}</span>
+    </span>
+  </div>
+{% endmacro %}
+
+
+{# Предложение зарегистрироваться (для гостей) или пометка «прогресс
+   сохраняется в аккаунте» (для вошедших). Играть можно и без регистрации. #}
+{% macro sync_notice() %}
+  {% if current_user.is_authenticated %}
+    <!-- p class="small text-secondary mb-0">☁ {{ qt('saved_to_account') }}</p -->
+  {% else %}
+    <aside class="alert alert-light border mb-0" role="note">
+      <h2 class="h6">{{ qt('sync_title') }}</h2>
+      <p class="small mb-2">{{ qt('sync_text') }}</p>
+      <a
+        class="btn btn-sm btn-dark me-1"
+        href="{{ url_for('auth.register', next=request.full_path) }}"
+      >{{ qt('btn_register') }}</a>
+      <a
+        class="btn btn-sm btn-outline-dark"
+        href="{{ url_for('auth.login', next=request.full_path) }}"
+      >{{ qt('btn_login') }}</a>
+    </aside>
+  {% endif %}
+{% endmacro %}
+
+
+{# Подпись вида «Загадка:» + текст. #}
+{% macro labeled(label, text) %}
+  <p class="mb-3">
+    <span class="text-danger">{{ label }}:</span>
+    {{ text }}
+  </p>
+{% endmacro %}
+
+
+{# Подсказки: три конверта. Открытые — красные, следующий — нажимается.
+   Текст ещё не открытых подсказок в страницу не попадает. #}
+{% macro hints_block(shown_hints, hints_total) %}
+  {% if hints_total %}
+    <form method="post" class="d-flex align-items-center gap-1 mb-3">
+      <span class="me-1">{{ qt('hints') }}:</span>
+      {% for number in range(1, hints_total + 1) %}
+        {% set opened = number <= shown_hints|length %}
+        {% set is_next = number == shown_hints|length + 1 %}
+        <button
+          type="submit"
+          name="action"
+          value="hint"
+          class="btn btn-link p-0 px-1 lh-1 text-decoration-none
+                 {{ 'text-danger opacity-100' if opened else 'text-dark' }}"
+          aria-label="{{ qt('hint_open', n=number) }}"
+          {% if not is_next %}disabled{% endif %}
+        >{{ icon_envelope() }}</button>
+      {% endfor %}
+    </form>
+    {% for hint in shown_hints %}
+      {{ labeled(qt('hint_n', n=loop.index), hint) }}
+    {% endfor %}
+    <!-- p class="small text-secondary">
+      {{ qt('hint_cost', cost=quest_hint_cost) }}
+    </p -->
+  {% endif %}
+{% endmacro %}
+
+
+{# Серая полоса «ОТВЕТ: [____] (›)». #}
+{% macro answer_bar() %}
+  <form
+    method="post"
+    class="bg-secondary-subtle px-3 py-3 d-flex align-items-center gap-2"
+  >
+    <label for="answer" class="text-uppercase">{{ qt('answer') }}:</label>
+    <input
+      id="answer"
+      name="answer"
+      class="form-control"
+      autocomplete="off"
+      autocapitalize="none"
+      required
+    >
+    <button
+        type="submit"
+        name="action"
+        value="answer"
+        class="btn btn-dark rounded-circle flex-shrink-0 p-0 d-flex align-items-center justify-content-center"
+        style="width: 2.5rem; height: 2.5rem;"
+        aria-label="{{ qt('check_answer') }}"
+    >
+        <img
+            src="{{ url_for('static', filename='svg/chevron-right.svg') }}"
+            alt=""
+            style="width: 50%; height: 50%; filter: brightness(0) invert(1); object-fit: contain;"
+        >
+    </button>
+  </form>
+{% endmacro %}
+
+
+{# Серая полоса «ДАЛЕЕ (›)» внизу экрана. #}
+{% macro next_bar() %}
+  <form method="post" class="bg-secondary-subtle text-center py-3">
+    <button
+        type="submit"
+        name="action"
+        value="next"
+        class="btn btn-link text-dark text-uppercase text-decoration-none
+              d-inline-flex align-items-center gap-2"
+    >
+        {{ qt('next') }}
+
+        <span
+            class="btn btn-dark rounded-circle d-inline-flex p-0
+                  align-items-center justify-content-center flex-shrink-0"
+            style="width: 2.5rem; height: 2.5rem;"
+            aria-hidden="true"
+        >
+            <img
+                src="{{ url_for('static', filename='svg/chevron-right.svg') }}"
+                alt=""
+                style="width: 50%; height: 50%; filter: brightness(0) invert(1); object-fit: contain;"
+            >
+        </span>
+    </button>
+  </form>
+{% endmacro %}

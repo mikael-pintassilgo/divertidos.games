@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Quest photo">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dee2e6"/>
+      <stop offset="1" stop-color="#adb5bd"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <g fill="none" stroke="#495057" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.8">
+    <path d="M400 150c-62 0-112 50-112 112 0 84 112 188 112 188s112-104 112-188c0-62-50-112-112-112z"/>
+    <circle cx="400" cy="262" r="38"/>
+  </g>
+</svg>

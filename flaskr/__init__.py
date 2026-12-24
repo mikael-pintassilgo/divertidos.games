@@ -1,10 +1,10 @@
 import os
 
-from flask import Flask, app
+from flask import Flask
 from flask_talisman import Talisman
 
-from flaskr import challenges
-from flaskr import challenge_solutions
+from . import challenges
+from . import challenge_solutions
 from . import auth
 from . import profiles
 from . import home_page
@@ -22,9 +22,9 @@ from . import services
 from . import contacts
 from . import votes
 from . import composition_of_elements
-  
 
 from flaskr.extensions import db_SQLAlchemy, login_manager
+
 
 def create_app(test_config=None):
     """Create and configure an instance of the Flask application."""
@@ -43,16 +43,16 @@ def create_app(test_config=None):
             'https://cdn.jsdelivr.net',
             'https://www.googletagmanager.com',
             'https://www.google-analytics.com',
-            '\'unsafe-inline\'' 
+            '\'unsafe-inline\''
         ],
         'img-src': [
-            '\'self\'', 
-            'data:', 
-            'https://www.googletagmanager.com', 
+            '\'self\'',
+            'data:',
+            'https://www.googletagmanager.com',
             '*.google-analytics.com'  # Wildcard for images/pixels
         ],
         'connect-src': [
-            '\'self\'', 
+            '\'self\'',
             '*.google-analytics.com',   # Wildcard fixes the "region1" issue
             'https://stats.g.doubleclick.net'
         ],
@@ -60,43 +60,38 @@ def create_app(test_config=None):
 
     # SQLite configuration for SQLAlchemy
     db_path = os.path.join(app.instance_path, "flaskr.sqlite")
-    
+
     login_manager.init_app(app)
-    login_manager.login_view = 'auth.login' # Куда редиректить неавторизованных
-    
+    # Куда редиректить неавторизованных
+    login_manager.login_view = 'auth.login'
+
     app.config.from_mapping(
         # a default secret that should be overridden by instance config
         SECRET_KEY="dev",
         # store the database in the instance folder
-        DATABASE=os.path.join(app.instance_path, "flaskr.sqlite"),
+        DATABASE=db_path,
         SQLALCHEMY_DATABASE_URI=f"sqlite:///{db_path}",
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        SQLALCHEMY_ENGINE_OPTIONS = {"execution_options": {"sqlite_with_returning": False}}
+        SQLALCHEMY_ENGINE_OPTIONS={
+            "execution_options": {"sqlite_with_returning": False}
+        },
     )
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        "execution_options": {"sqlite_with_returning": False}
-    }
+    app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
+    app.config.setdefault("REMEMBER_COOKIE_SAMESITE", "Lax")
 
-    #print("Testing mode: ", test_config)
     if test_config is None:
-        #print("Loading instance config...")
         # load the instance config, if it exists, when not testing
         app.config.from_pyfile("config.py", silent=False)
-        # app.config.from_object(Config)
-        SECRET_KEY = app.config['SECRET_KEY']
-        if not SECRET_KEY:
+        if not app.config['SECRET_KEY']:
             raise ValueError("No SECRET_KEY set for production environment")
-        print(f"Secret Key is loaded and starts with: {SECRET_KEY[:2]}...")
     else:
         # load the test config if passed in
         app.config.update(test_config)
-        print(f"Test config: {test_config}")
-    
+
     # Apply Talisman with the custom CSP
     is_testing = app.config.get('TESTING') or False
-    print(f"app.testing: {is_testing}, force_https: {not is_testing}")
     Talisman(app, content_security_policy=csp, force_https=(not is_testing))
-    
+
     # ensure the instance folder exists
     try:
         os.makedirs(app.instance_path)
@@ -107,36 +102,39 @@ def create_app(test_config=None):
     from . import db
 
     db.init_app(app)
-    
+
     # Initialize SQLAlchemy
     db_SQLAlchemy.init_app(app)
-    
+
     with app.app_context():
-        db_SQLAlchemy.create_all() # Creates tables if they don't exist
+        db_SQLAlchemy.create_all()  # Creates tables if they don't exist
+        # Таблицы квестов (wq_*) и начальный контент — один раз при старте,
+        # а не на каждый запрос.
+        quests.init_quest_db()
 
     # apply the blueprints to the app
     app.register_blueprint(auth.bp)
     app.register_blueprint(profiles.bp)
     app.register_blueprint(home_page.bp)
-    
+
     app.register_blueprint(blog.bp)
     app.register_blueprint(element_common_variant.bp)
     app.register_blueprint(composition_of_elements.bp)
-    
+
     app.register_blueprint(tags.bp)
-    
+
     app.register_blueprint(quests.bp)
     app.register_blueprint(task.bp)
-    
+
     app.register_blueprint(games.bp)
     app.register_blueprint(game_elements.bp)
     app.register_blueprint(game_element_tags.bp)
     app.register_blueprint(game_element_links.bp)
     app.register_blueprint(game_element_variants.bp)
-    
+
     app.register_blueprint(challenges.bp)
     app.register_blueprint(challenge_solutions.bp)
-        
+
     app.register_blueprint(services.bp)
     app.register_blueprint(contacts.bp)
     app.register_blueprint(votes.vote_api)
@@ -146,5 +144,11 @@ def create_app(test_config=None):
     # app.route, while giving the blog blueprint a url_prefix, but for
     # the tutorial the blog will be the main index
     app.add_url_rule("/", endpoint="index")
+
+    @app.route("/quests")
+    def quest_home_redirect():
+        from flask import redirect, url_for
+
+        return redirect(url_for("quests.index"))
 
     return app

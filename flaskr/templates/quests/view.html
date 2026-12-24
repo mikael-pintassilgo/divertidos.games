@@ -1,19 +1,118 @@
 {% extends 'base.html' %}
+{% from 'quests/_macros.html' import language_switcher with context %}
+
+{% block title %}{{ quest.title }}{% endblock %}
 
 {% block header %}
-  <h1>{% block title %}{{ quest['title'] }}{% endblock %}</h1>
+  <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+    <a
+      class="link-dark link-underline-opacity-25"
+      href="{{ url_for('quests.index') }}"
+    >← {{ qt('back_to_list') }}</a>
+    <div class="d-flex align-items-center gap-2">
+      {# Только для ролей admin / auditor #}
+      {% if quest_can_edit() %}
+        <a
+          class="btn btn-outline-secondary btn-sm"
+          href="{{ url_for('quests.edit', quest_id=quest.id) }}"
+        >✎ Edit</a>
+      {% endif %}
+      {{ language_switcher() }}
+    </div>
+  </div>
+  {# Сначала заголовок #}
+  <h1 class="h2">{{ quest.title }}</h1>
 {% endblock %}
 
 {% block content %}
-  <div name="description" id="description">{{ request.form['description'] or quest['description'] }}</div>
-  <br/>
-  <label for="city">City</label>
-  <div name="city" id="city">{{ request.form['city'] or quest['city'] }}</div>
-  
-  <hr>
-  <br/>
-  
-  <a class="uk-button uk-button-primary" href="{{ url_for('task.view', id=quest['first_task_id']) }}">Start</a>
+  <div class="row g-4 mb-5">
+    {# Фотография квеста #}
+    <div class="col-12 col-md-6">
+      <img
+        src="{{ quest_image(quest.image) }}"
+        alt="{{ quest.title }}"
+        class="img-fluid w-100 rounded object-fit-cover"
+        style="aspect-ratio: 4 / 3"
+      >
+    </div>
 
+    <div class="col-12 col-md-6">
+      {# Краткое описание того, что будет в квесте #}
+      <p class="lead">{{ quest.description }}</p>
 
+      {# Описание маршрута #}
+      <h2 class="h5">{{ qt('route') }}</h2>
+      <p>{{ quest.route }}</p>
+
+      {# Точка старта, длина, время, количество пунктов #}
+      <dl class="row mb-4">
+        <dt class="col-sm-6">{{ qt('start_point') }}</dt>
+        <dd class="col-sm-6">{{ quest.start_point }}</dd>
+
+        <dt class="col-sm-6">{{ qt('distance') }}</dt>
+        <dd class="col-sm-6">{{ quest_distance(quest.distance_m) }}</dd>
+
+        <dt class="col-sm-6">{{ qt('duration') }}</dt>
+        <dd class="col-sm-6">{{ quest_duration(quest.duration_min) }}</dd>
+
+        <dt class="col-sm-6">{{ qt('stops') }}</dt>
+        {# Считается по количеству загадок квеста в БД #}
+        <dd class="col-sm-6">{{ quest.stop_count }}</dd>
+      </dl>
+
+      {% if status == 'done' %}
+        <div class="alert alert-success py-2 px-3
+            d-flex align-items-center justify-content-left gap-2"
+            role="status">
+
+            <img
+                src="{{ url_for('static', filename='svg/check.svg') }}"
+                alt=""
+                style="width: 2rem; height: 2rem;
+                      filter: invert(38%) sepia(48%) saturate(600%)
+                              hue-rotate(91deg) brightness(90%) contrast(90%);
+                      flex-shrink: 0; object-fit: contain;"
+            >
+
+            <span class="fw-semibold">
+                {{ qt('quest_done_status') }}
+            </span>
+
+        </div>
+      {% endif %}
+
+      {# Кнопка действия #}
+      <div class="d-flex align-items-center gap-3">
+        {% if quest.stop_count == 0 %}
+          <span class="badge text-bg-secondary fs-6">
+            {{ qt('status_soon') }}
+          </span>
+        {% elif paid %}
+          {# Платный квест: сначала «Оплатить», цена справа от кнопки.
+             Оплата пока не реализована — кнопка ничего не делает. #}
+          <button type="button" class="btn btn-danger btn-lg px-4">
+            {{ qt('btn_pay') }}
+          </button>
+          <span class="fs-4 fw-semibold">{{ quest_price(quest.price) }}</span>
+        {% elif status == 'done' %}
+          <form
+            method="post"
+            action="{{ url_for('quests.restart', quest_id=quest.id) }}"
+          >
+            <button type="submit" class="btn btn-dark btn-lg px-4">
+              {{ qt('btn_again') }}
+            </button>
+          </form>
+        {% else %}
+          <a
+            class="btn btn-dark btn-lg px-4"
+            href="{{ url_for('quests.play', quest_id=quest.id) }}"
+          >
+            {{ qt('btn_continue') if status == 'progress'
+               else qt('btn_start') }}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
 {% endblock %}
