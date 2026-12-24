@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block title %}Player answers{% endblock %}
+
+{% block header %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h1 class="h2 mb-0">Player answers</h1>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('quests.index') }}">← Quests</a>
+  </div>
+{% endblock %}
+
+{% block content %}
+  <form class="row g-2 align-items-end mb-3" method="get">
+    <div class="col-12 col-md-3">
+      <label class="form-label small mb-1" for="f-quest">Quest</label>
+      <select class="form-select form-select-sm" id="f-quest" name="quest">
+        <option value="">All</option>
+        {% for q in quests %}
+          <option value="{{ q.id }}" {{ 'selected' if f_quest == q.id }}>{{ q.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1" for="f-lang">Language</label>
+      <select class="form-select form-select-sm" id="f-lang" name="lang">
+        <option value="">All</option>
+        {% for code in quest_languages %}
+          <option value="{{ code }}" {{ 'selected' if f_lang == code }}>{{ code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1" for="f-kind">Type</label>
+      <select class="form-select form-select-sm" id="f-kind" name="kind">
+        <option value="">Riddles and tasks</option>
+        <option value="riddle" {{ 'selected' if f_kind == 'riddle' }}>Riddles</option>
+        <option value="task" {{ 'selected' if f_kind == 'task' }}>Tasks</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label small mb-1" for="f-mode">Show</label>
+      <select class="form-select form-select-sm" id="f-mode" name="mode">
+        <option value="unresolved" {{ 'selected' if f_mode == 'unresolved' }}>Wrong and still not accepted</option>
+        <option value="wrong" {{ 'selected' if f_mode == 'wrong' }}>All that were wrong at the time</option>
+        <option value="all" {{ 'selected' if f_mode == 'all' }}>Everything</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button class="btn btn-dark btn-sm" type="submit">Apply</button>
+      <button class="btn btn-outline-dark btn-sm" type="submit" name="format" value="csv">CSV</button>
+    </div>
+  </form>
+
+  <p class="text-secondary small">
+    Identical answers (ignoring case) are grouped. “Accepted now” re-checks the answer
+    against the current list of accepted answers, so a synonym you have already added
+    disappears from the default view. Showing {{ rows|length }} of {{ total }}.
+  </p>
+
+  {% if rows %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Quest</th><th>Type</th><th>Question</th><th>Lang</th>
+            <th>Answer</th><th class="text-end">Times</th>
+            <th>Then</th><th>Now</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+            <tr>
+              <td>{{ r.quest }}</td>
+              <td>{{ 'task' if r.kind == 'task' else 'riddle ' ~ (r.riddle_order or '?') }}</td>
+              <td class="small">{{ r.question|truncate(70) }}</td>
+              <td>{{ r.lang }}</td>
+              <td><code>{{ r.answer }}</code></td>
+              <td class="text-end">{{ r.times }}</td>
+              <td>{% if r.was_correct %}<span class="badge text-bg-success">ok</span>{% else %}<span class="badge text-bg-danger">wrong</span>{% endif %}</td>
+              <td>{% if r.ok_now %}<span class="badge text-bg-success">ok</span>{% else %}<span class="badge text-bg-secondary">no</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="alert alert-light border">No answers match these filters yet.</div>
+  {% endif %}
+{% endblock %}

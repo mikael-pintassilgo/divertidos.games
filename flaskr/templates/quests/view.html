@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'quests/_macros.html' import language_switcher with context %}
+{% from 'quests/_macros.html' import language_switcher, analytics_push with context %}
 
 {% block title %}{{ quest.title }}{% endblock %}
 
@@ -115,4 +115,8 @@
       </div>
     </div>
   </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ analytics_push(analytics_events) }}
 {% endblock %}

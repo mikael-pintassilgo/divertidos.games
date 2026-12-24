@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'quests/_macros.html' import
-     language_switcher, progress_badge, labeled, hints_block,
+     language_switcher, progress_badge, analytics_push, labeled, hints_block,
      answer_bar, next_bar, icon_check, sync_notice
    with context %}
 
@@ -113,6 +113,7 @@
 {% endblock %}
 
 {% block scripts %}
+  {{ analytics_push(analytics_events) }}
   {% if step == 'done' %}
     <script
       src="{{ url_for('static', filename='js/quest-fanfare.js') }}"

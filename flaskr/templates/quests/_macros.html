@@ -183,3 +183,32 @@
     </button>
   </form>
 {% endmacro %}
+
+
+
+{# События для GTM / GA4: кладём в dataLayer (см. ANALYTICS.md). #}
+{% macro analytics_push(events) %}
+  <script>
+    (function (events) {
+      var layer = (window.dataLayer = window.dataLayer || []);
+      events.forEach(function (e) {
+        var prefix = 'wq:' + e.quest_id + ':';
+        try {
+          if (e.event === 'quest_start') {
+            // Новое прохождение: шаги снова можно считать.
+            Object.keys(sessionStorage).forEach(function (k) {
+              if (k.indexOf(prefix) === 0) sessionStorage.removeItem(k);
+            });
+          }
+          if (e.event === 'quest_step_view') {
+            // Обновление страницы не должно дублировать просмотр шага.
+            var key = prefix + e.quest_step_number + ':' + e.quest_step_kind;
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+          }
+        } catch (err) { /* sessionStorage недоступен — просто шлём */ }
+        layer.push(e);
+      });
+    })({{ events|tojson }});
+  </script>
+{% endmacro %}

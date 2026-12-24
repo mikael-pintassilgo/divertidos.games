@@ -116,3 +116,20 @@ CREATE TABLE IF NOT EXISTS wq_player (
 CREATE INDEX IF NOT EXISTS idx_wq_quest_city      ON wq_quest (city_id);
 CREATE INDEX IF NOT EXISTS idx_wq_riddle_quest    ON wq_riddle (quest_id, riddle_order);
 CREATE INDEX IF NOT EXISTS idx_wq_challenge_riddle ON wq_challenge (riddle_id);
+
+-- Журнал ответов игроков: чтобы видеть, что люди пишут, и пополнять синонимы.
+-- Без user_id и без внешних ключей: записи переживают правку и удаление загадок.
+CREATE TABLE IF NOT EXISTS wq_answer_log (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  created      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  quest_id     INTEGER NOT NULL,
+  riddle_id    INTEGER NOT NULL,
+  challenge_id INTEGER,              -- NULL для загадки, id для задания
+  kind         TEXT NOT NULL,        -- 'riddle' | 'task'
+  lang         TEXT NOT NULL,        -- язык интерфейса игрока
+  answer       TEXT NOT NULL,        -- как ввёл игрок (до 200 символов)
+  correct      INTEGER NOT NULL,     -- 1, если принят в тот момент
+  hints        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_wq_answer_log_quest
+  ON wq_answer_log (quest_id, kind, riddle_id, challenge_id);

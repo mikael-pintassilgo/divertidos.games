@@ -13,6 +13,8 @@
     quests_images.py  — работа с фотографиями
     quests_answers.py — проверка ответов
 """
+import csv
+import io
 import json
 import random
 import re
@@ -28,6 +30,8 @@ from flask import (
     render_template,
     request,
     url_for,
+    Response,
+    session,
 )
 from flask_login import current_user, login_required
 
@@ -560,6 +564,67 @@ def _advance(db, state, riddles):
         _next_riddle(state, len(riddles))
 
 
+# ---- аналитика (GTM / GA4) --------------------------------------------------
+# События складываются в dataLayer. Шаги игры — обычные POST + redirect, поэтому
+# события, случившиеся при POST (подсказка, ответ, финиш), ждут в session и
+# уходят в страницу, на которую игрока перенаправили. Текст ответа игрока в
+# GA4 НЕ отправляется (см. ANALYTICS.md): он пишется в нашу БД, wq_answer_log.
+EVENTS_KEY = 'wq_events'
+ANSWER_LOG_MAX = 200
+
+
+def _event_base(quest):
+    return {
+        'quest_id': quest['id'],
+        'quest_slug': quest['slug'],
+        'quest_lang': _language(),
+    }
+
+
+def _queue_event(quest, name, **params):
+    events = list(session.get(EVENTS_KEY, []))
+    events.append({'event': name, **_event_base(quest), **params})
+    session[EVENTS_KEY] = events[-20:]
+
+
+def _pop_events():
+    return session.pop(EVENTS_KEY, [])
+
+
+def _step_info(riddles, state):
+    """quest_step_kind / quest_step_number / quest_steps_total для событий."""
+    counts = _step_counts(riddles)
+    total = sum(counts)
+    if state['step'] == 'done':
+        number = total
+    else:
+        number = sum(counts[: state['n']]) + STEP_NUMBER.get(state['step'], 0)
+    return {
+        'quest_step_kind': state['step'],
+        'quest_step_number': number,
+        'quest_steps_total': total,
+    }
+
+
+def _log_answer(db, quest_id, riddles, state, guess, correct, lang):
+    """Записать ответ игрока (для улучшения списка синонимов)."""
+    guess = ' '.join(guess.split())[:ANSWER_LOG_MAX]
+    if not guess or state['step'] not in ('riddle', 'task'):
+        return
+    riddle_id = riddles[state['n']]['id']
+    challenge_id = state['task'] if state['step'] == 'task' else None
+    db.execute(
+        'INSERT INTO wq_answer_log (quest_id, riddle_id, challenge_id, kind,'
+        ' lang, answer, correct, hints) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        (
+            quest_id, riddle_id, challenge_id,
+            'task' if challenge_id else 'riddle',
+            lang, guess, int(correct), state['hints'],
+        ),
+    )
+    db.commit()
+
+
 # ===========================================================================
 # 4. Страницы
 # ===========================================================================
@@ -614,6 +679,9 @@ def view(quest_id):
         quest=quest,
         status=status,
         paid=_is_paid(quest['price']),
+        analytics_events=[
+            {'event': 'quest_view', **_event_base(quest), 'quest_status': status}
+        ],
     )
 
 
@@ -621,7 +689,8 @@ def view(quest_id):
 def restart(quest_id):
     """«Пройти снова»: начать квест с первой загадки."""
     db = get_db()
-    _get_quest(db, quest_id, DEFAULT_LANGUAGE)  # 404, если квеста нет
+    quest = _get_quest(db, quest_id, DEFAULT_LANGUAGE)  # 404, если нет
+    _queue_event(quest, 'quest_start', quest_restart=True)
     response = redirect(url_for('quests.play', quest_id=quest_id))
     progress, points = _load_progress(db)
     _save_progress(
@@ -645,6 +714,8 @@ def play(quest_id):
 
     progress, points = _load_progress(db)
     old_points = points
+    if progress.get(str(quest_id)) is None:
+        _queue_event(quest, 'quest_start', quest_restart=False)
     state = _clean_state(progress.get(str(quest_id)), len(riddles))
     state = state or _new_state()
     _repair_state(db, state, riddles)
@@ -664,15 +735,32 @@ def play(quest_id):
     if request.method == 'POST':
         action = request.form.get('action')
         wrong = False
+        before = dict(state)
+        info = _step_info(riddles, before)
         if action == 'hint':
             _open_hint(state, len(all_hints))
+            if state['hints'] > before['hints']:
+                _queue_event(
+                    quest, 'quest_hint_open', **info, quest_hint_number=state['hints']
+                )
         elif action == 'answer':
             guess = request.form.get('answer', '')
             gain = _submit_answer(db, state, riddles, guess)
             wrong = gain is None
             points += gain or 0
+            if before['step'] in ('riddle', 'task'):
+                _log_answer(
+                    db, quest_id, riddles, before, guess, not wrong, lang
+                )
+                _queue_event(
+                    quest, 'quest_answer_submit', **info,
+                    quest_correct=not wrong, quest_hints_used=before['hints'],
+                    quest_points_gain=gain or 0,
+                )
         elif action == 'next':
             _advance(db, state, riddles)
+            if state['step'] == 'done' and before['step'] != 'done':
+                _queue_event(quest, 'quest_complete', quest_points=state['pts'])
         # Post/Redirect/Get: обновление страницы не отправит форму повторно.
         response = redirect(
             url_for('quests.play', quest_id=quest_id, wrong=1 if wrong else None)
@@ -688,9 +776,16 @@ def play(quest_id):
         photo = photo_url(riddles[state['n']]['image'])
     elif step == 'fact':
         photo = photo_url(texts['image'])
-    print("photo: ", photo)
-    
+
     counts = _step_counts(riddles)
+    events = _pop_events()
+    events.append(
+        {
+            'event': 'quest_step_view',
+            **_event_base(quest),
+            **_step_info(riddles, state),
+        }
+    )
     response = current_app.make_response(
         render_template(
             'quests/task/view.html',
@@ -711,6 +806,7 @@ def play(quest_id):
             quest_points_max=POINTS_PER_STEP
             * sum(2 if r['has_task'] else 1 for r in riddles),
             gain=state['gain'],
+            analytics_events=events,
         )
     )
     _save_progress(
@@ -1332,4 +1428,111 @@ def edit(quest_id):
         blank_challenge=_blank_challenge('__KEY__', '__RKEY__'),
         quest_title=_get_quest(db, quest_id, _language())['title'],
         **_edit_model(db, quest_id, request.form),
+    )
+
+
+# ---- отчёт: что отвечают игроки ---------------------------------------------
+ANSWER_REPORT_LIMIT = 300
+
+
+def _answer_rows(db, quest_id, lang, kind, mode):
+    """Сгруппированные ответы: один и тот же текст считается один раз."""
+    where, params = [], []
+    for column, value in (('l.quest_id', quest_id), ('l.lang', lang),
+                          ('l.kind', kind)):
+        if value:
+            where.append(f'{column} = ?')
+            params.append(value)
+    rows = db.execute(
+        'SELECT l.quest_id, l.riddle_id, l.challenge_id, l.kind, l.lang,'
+        '       MIN(l.answer) AS answer, COUNT(*) AS times,'
+        '       MAX(l.correct) AS was_correct, MAX(l.created) AS last_seen,'
+        '       COALESCE(qt.title, q.slug, \'(deleted quest)\') AS quest,'
+        '       r.riddle_order,'
+        '       COALESCE(ct.question, rt.question, \'(deleted)\') AS question '
+        'FROM wq_answer_log l '
+        'LEFT JOIN wq_quest q ON q.id = l.quest_id '
+        'LEFT JOIN wq_quest_text qt ON qt.quest_id = l.quest_id'
+        "                          AND qt.lang = 'en' "
+        'LEFT JOIN wq_riddle r ON r.id = l.riddle_id '
+        'LEFT JOIN wq_riddle_text rt ON rt.riddle_id = l.riddle_id'
+        "                           AND rt.lang = 'en' AND l.kind = 'riddle' "
+        'LEFT JOIN wq_challenge_text ct ON ct.challenge_id = l.challenge_id'
+        "                              AND ct.lang = 'en' AND l.kind = 'task' "
+        + ('WHERE ' + ' AND '.join(where) + ' ' if where else '')
+        + 'GROUP BY l.quest_id, l.kind, l.riddle_id, l.challenge_id, l.lang,'
+        '         LOWER(l.answer) '
+        'ORDER BY times DESC, last_seen DESC LIMIT 5000',
+        params,
+    ).fetchall()
+
+    accepted_cache, result = {}, []
+    for row in rows:
+        if row['kind'] == 'task':
+            key = ('wq_challenge_text', 'challenge_id', row['challenge_id'])
+        else:
+            key = ('wq_riddle_text', 'riddle_id', row['riddle_id'])
+        if key not in accepted_cache:
+            accepted_cache[key] = _get_accepted_answers(db, *key)
+        ok_now = is_correct(row['answer'], accepted_cache[key])
+        # unresolved — отвечали неверно и до сих пор не принимается:
+        # именно эти ответы стоит разобрать на синонимы.
+        if mode == 'unresolved' and ok_now:
+            continue
+        if mode == 'wrong' and row['was_correct']:
+            continue
+        item = dict(row)
+        item['ok_now'] = ok_now
+        result.append(item)
+    return result
+
+
+@bp.route('/answers')
+@login_required
+def answers():
+    if not _can_edit():
+        abort(403)
+    db = get_db()
+    quest_id = request.args.get('quest', type=int)
+    lang = request.args.get('lang', '')
+    kind = request.args.get('kind', '')
+    mode = request.args.get('mode', 'unresolved')
+    lang = lang if lang in LANGUAGES else ''
+    kind = kind if kind in ('riddle', 'task') else ''
+    mode = mode if mode in ('unresolved', 'wrong', 'all') else 'unresolved'
+    rows = _answer_rows(db, quest_id, lang, kind, mode)
+
+    if request.args.get('format') == 'csv':
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(['quest', 'type', 'riddle_no', 'question', 'lang',
+                         'answer', 'times', 'correct_then', 'correct_now',
+                         'last_seen'])
+        for r in rows:
+            answer = r['answer']
+            if answer[:1] in ('=', '+', '-', '@'):  # защита от формул Excel
+                answer = "'" + answer
+            writer.writerow([r['quest'], r['kind'], r['riddle_order'],
+                             r['question'], r['lang'], answer, r['times'],
+                             r['was_correct'], int(r['ok_now']),
+                             r['last_seen']])
+        return Response(
+            '\ufeff' + out.getvalue(),
+            mimetype='text/csv',
+            headers={'Content-Disposition':
+                     'attachment; filename=quest-answers.csv'},
+        )
+
+    quests = db.execute(
+        'SELECT q.id, COALESCE(t.title, q.slug) AS title FROM wq_quest q '
+        "LEFT JOIN wq_quest_text t ON t.quest_id = q.id AND t.lang = 'en' "
+        'ORDER BY q.id'
+    ).fetchall()
+    return render_template(
+        'quests/answers.html',
+        rows=rows[:ANSWER_REPORT_LIMIT],
+        total=len(rows),
+        limit=ANSWER_REPORT_LIMIT,
+        quests=quests,
+        f_quest=quest_id, f_lang=lang, f_kind=kind, f_mode=mode,
     )
