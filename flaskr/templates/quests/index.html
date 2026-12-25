@@ -75,10 +75,19 @@
                   {{ quest_price(quest.price) }}
                 </span>
               {% endif %}
+              {% if quest.visibility == 'private' %}
+                <span class="badge text-bg-dark position-absolute
+                             bottom-0 end-0 m-2">Private</span>
+              {% endif %}
               {% if quest.stop_count == 0 %}
                 <span class="badge text-bg-secondary position-absolute
                              top-0 end-0 m-2">
                   {{ qt('status_soon') }}
+                </span>
+              {% elif quest.visibility == 'in_progress' %}
+                <span class="badge text-bg-secondary position-absolute
+                             top-0 end-0 m-2">
+                  {{ qt('status_in_work') }}
                 </span>
               {% elif status == 'done' %}
                 <span class="badge text-bg-success position-absolute

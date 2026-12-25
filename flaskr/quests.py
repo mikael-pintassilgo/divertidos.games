@@ -59,6 +59,10 @@ HINT_COST = 10
 # Роли, которым разрешено создавать и редактировать квесты
 # (названия ролей в таблице role).
 EDITOR_ROLES = ('admin', 'administrator', 'auditor')
+# Состояние квеста: public — в общем списке; private — только по ссылке;
+# in_progress — «в работе»: квест в списке есть, но обычным игрокам начать
+# его нельзя; роли из EDITOR_ROLES проходят его как обычно.
+VISIBILITIES = ('public', 'private', 'in_progress')
 
 
 # ===========================================================================
@@ -75,6 +79,10 @@ def init_quest_db():
     # Для баз, созданных до появления фото загадок и заданий.
     _ensure_column(db, 'wq_riddle', 'image', 'TEXT')
     _ensure_column(db, 'wq_challenge', 'image', 'TEXT')
+    # Для баз, созданных до появления видимости квестов.
+    _ensure_column(
+        db, 'wq_quest', 'visibility', "TEXT NOT NULL DEFAULT 'public'"
+    )
     db.commit()
     if db.execute('SELECT 1 FROM wq_city LIMIT 1').fetchone() is None:
         quests_seed.load(db)
@@ -197,7 +205,7 @@ def _localized(fields, own, fallback):
 
 QUEST_SELECT = f"""
 SELECT q.id, q.slug, q.image, q.price, q.distance_m, q.duration_min,
-       q.city_id,
+       q.city_id, q.visibility,
        COALESCE(NULLIF(cl.name, ''), ce.name) AS city_name,
        COALESCE(NULLIF(tl.title, ''), te.title, q.slug) AS title,
        {_localized(('description', 'route', 'start_point'), 'tl', 'te')},
@@ -640,9 +648,10 @@ def index():
 
     rows = db.execute(
         QUEST_SELECT
-        + ' WHERE (:city IS NULL OR q.city_id = :city) '
+        + " WHERE (q.visibility != 'private' OR :editor) "
+        'AND (:city IS NULL OR q.city_id = :city) '
         'ORDER BY q.city_id, q.id',
-        {'lang': lang, 'city': city_id},
+        {'lang': lang, 'city': city_id, 'editor': int(_can_edit())},
     ).fetchall()
 
     # Квесты, сгруппированные по городам: [(название города, [квесты])]
@@ -674,15 +683,22 @@ def view(quest_id):
     quest = _get_quest(db, quest_id, _language())
     progress, _points = _load_progress(db)
     status = _status(progress.get(str(quest_id)))
-    return render_template(
-        'quests/view.html',
-        quest=quest,
-        status=status,
-        paid=_is_paid(quest['price']),
-        analytics_events=[
-            {'event': 'quest_view', **_event_base(quest), 'quest_status': status}
-        ],
+    response = current_app.make_response(
+        render_template(
+            'quests/view.html',
+            quest=quest,
+            status=status,
+            paid=_is_paid(quest['price']),
+            analytics_events=[
+                {
+                    'event': 'quest_view',
+                    **_event_base(quest),
+                    'quest_status': status,
+                }
+            ],
+        )
     )
+    return _noindex_if_private(response, quest)
 
 
 @bp.post('/<int:quest_id>/restart')
@@ -690,6 +706,8 @@ def restart(quest_id):
     """«Пройти снова»: начать квест с первой загадки."""
     db = get_db()
     quest = _get_quest(db, quest_id, DEFAULT_LANGUAGE)  # 404, если нет
+    if _locked(quest):
+        return redirect(url_for('quests.view', quest_id=quest_id))
     _queue_event(quest, 'quest_start', quest_restart=True)
     response = redirect(url_for('quests.play', quest_id=quest_id))
     progress, points = _load_progress(db)
@@ -709,7 +727,11 @@ def play(quest_id):
     # Пока оплата не реализована, платный квест нельзя пройти в обход
     # кнопки «Оплатить»; пустой квест проходить нечего.
     riddles = _get_riddles(db, quest_id)
-    if _is_paid(quest['price']) or not riddles:
+    if (
+        _is_paid(quest['price'])
+        or not riddles
+        or _locked(quest)
+    ):
         return redirect(view_url)
 
     progress, points = _load_progress(db)
@@ -812,6 +834,18 @@ def play(quest_id):
     _save_progress(
         response, db, progress, points, quest_id, state, old_points
     )
+    return _noindex_if_private(response, quest)
+
+
+def _locked(quest):
+    """Квест «в работе» закрыт для игры всем, кроме редакторов."""
+    return quest['visibility'] == 'in_progress' and not _can_edit()
+
+
+def _noindex_if_private(response, quest):
+    """Закрытый квест не должен попадать в поисковики."""
+    if quest['visibility'] == 'private':
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
 
@@ -902,6 +936,10 @@ def create():
         ).fetchone():
             errors.append(f'A quest with the slug “{slug}” already exists.')
 
+        visibility = form.get('visibility', 'public')
+        if visibility not in VISIBILITIES:
+            errors.append('Unknown quest status.')
+
         price = _optional_number(form, 'price', float, errors)
         distance = _optional_number(form, 'distance_m', int, errors)
         duration = _optional_number(form, 'duration_min', int, errors)
@@ -926,9 +964,12 @@ def create():
                 )
             quest_id = db.execute(
                 'INSERT INTO wq_quest '
-                '(city_id, slug, image, distance_m, duration_min, price) '
-                'VALUES (?, ?, ?, ?, ?, ?)',
-                (city_id, slug, image_name, distance, duration, price),
+                '(city_id, slug, image, distance_m, duration_min, price, '
+                'visibility) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                (
+                    city_id, slug, image_name, distance, duration, price,
+                    visibility,
+                ),
             ).lastrowid
             db.executemany(
                 'INSERT INTO wq_quest_text '
@@ -1159,6 +1200,10 @@ def _parse_edit_form(db, quest, form, files):
     ).fetchone():
         errors.append(f'Quest: the slug “{data["slug"]}” is already used.')
 
+    data['visibility'] = form.get('q-visibility', '')
+    if data['visibility'] not in VISIBILITIES:
+        errors.append('Quest: unknown status.')
+
     data['price'] = _optional_number(form, 'q-price', float, errors)
     data['distance_m'] = _optional_number(form, 'q-distance_m', int, errors)
     data['duration_min'] = _optional_number(
@@ -1290,11 +1335,13 @@ def _apply_edit(db, quest, data):
 
     db.execute(
         'UPDATE wq_quest SET city_id = ?, slug = ?, price = ?, '
-        'distance_m = ?, duration_min = ?, image = ? WHERE id = ?',
+        'distance_m = ?, duration_min = ?, image = ?, visibility = ? '
+        'WHERE id = ?',
         (
             data['city_id'], slug, data['price'], data['distance_m'],
             data['duration_min'],
-            _new_image_name(data, slug, quest['image']), quest_id,
+            _new_image_name(data, slug, quest['image']),
+            data['visibility'], quest_id,
         ),
     )
     _replace_texts(
@@ -1536,3 +1583,53 @@ def answers():
         quests=quests,
         f_quest=quest_id, f_lang=lang, f_kind=kind, f_mode=mode,
     )
+
+
+@bp.post('/<int:quest_id>/delete')
+@login_required
+def delete(quest_id):
+    """Удалить квест вместе с загадками и заданиями.
+
+    Нужно ввести slug квеста: случайное нажатие ничего не удалит.
+    Город остаётся (он общий для квестов), файлы фотографий тоже.
+    """
+    if not _can_edit():
+        abort(403)
+    db = get_db()
+    quest = db.execute(
+        'SELECT * FROM wq_quest WHERE id = ?', (quest_id,)
+    ).fetchone()
+    if quest is None:
+        abort(404)
+    if request.form.get('confirm_slug', '').strip() != quest['slug']:
+        flash('Nothing was deleted: the slug did not match.')
+        return redirect(url_for('quests.edit', quest_id=quest_id))
+
+    try:
+        # Каскад в SQLite работает только при PRAGMA foreign_keys,
+        # поэтому дочерние строки удаляются явно.
+        riddle_ids = [
+            row['id']
+            for row in db.execute(
+                'SELECT id FROM wq_riddle WHERE quest_id = ?', (quest_id,)
+            )
+        ]
+        for riddle_id in riddle_ids:
+            for row in db.execute(
+                'SELECT id FROM wq_challenge WHERE riddle_id = ?',
+                (riddle_id,),
+            ).fetchall():
+                _delete_challenge(db, row['id'])
+            db.execute(
+                'DELETE FROM wq_riddle_text WHERE riddle_id = ?', (riddle_id,)
+            )
+        db.execute('DELETE FROM wq_riddle WHERE quest_id = ?', (quest_id,))
+        db.execute('DELETE FROM wq_quest_text WHERE quest_id = ?', (quest_id,))
+        db.execute('DELETE FROM wq_progress WHERE quest_id = ?', (quest_id,))
+        db.execute('DELETE FROM wq_quest WHERE id = ?', (quest_id,))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    flash(f'Quest “{quest["slug"]}” deleted.')
+    return redirect(url_for('quests.index'))

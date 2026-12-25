@@ -37,7 +37,11 @@ CREATE TABLE IF NOT EXISTS wq_quest (
   distance_m   INTEGER,          -- примерная длина маршрута, метры
   duration_min INTEGER,          -- примерное время прохождения, минуты
   -- Цена. NULL или 0 — квест бесплатный; больше 0 — платный.
-  price        REAL
+  price        REAL,
+  -- Состояние: 'public' — виден в общем списке; 'private' — в списке его нет,
+  -- но он открывается по прямой ссылке; 'in_progress' — в списке есть, но
+  -- начать его нельзя (на странице квеста написано, что он в работе).
+  visibility   TEXT NOT NULL DEFAULT 'public'
 );
 
 CREATE TABLE IF NOT EXISTS wq_quest_text (

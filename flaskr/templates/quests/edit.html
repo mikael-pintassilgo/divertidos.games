@@ -249,6 +249,22 @@
               value="{{ value('q-slug', quest.slug) }}"
             >
           </div>
+          <div class="col-12 col-md-6">
+            <label for="q-visibility" class="form-label">Status</label>
+            {% set vis = request.form.get('q-visibility', quest.visibility) %}
+            <select id="q-visibility" name="q-visibility" class="form-select">
+              <option value="public" {% if vis == 'public' %}selected{% endif %}>
+                Public: shown in the quest list
+              </option>
+              <option value="private" {% if vis == 'private' %}selected{% endif %}>
+                Private: not in the list, opens by direct link
+              </option>
+              <option value="in_progress" {% if vis == 'in_progress' %}selected{% endif %}>
+                In progress: in the list, but cannot be started
+              </option>
+            </select>
+          </div>
+          <div class="col-12 col-md-6"></div>
           <div class="col-4">
             <label for="q-price" class="form-label">Price, €</label>
             <input
@@ -339,6 +355,40 @@
       >Cancel</a>
     </div>
   </form>
+
+  {# ---- Удаление квеста: отдельная форма ------------------------------- #}
+  <section class="card border-danger mb-5">
+    <h2 class="card-header h5 text-danger bg-danger-subtle">Delete quest</h2>
+    <div class="card-body">
+      <p>
+        Deletes the quest with all its riddles, tasks and texts, and the saved
+        progress of signed-in players. It cannot be undone. The city and the
+        photo files stay.
+      </p>
+      <form
+        method="post"
+        action="{{ url_for('quests.delete', quest_id=quest.id) }}"
+        class="row g-2 align-items-end"
+        onsubmit="return confirm('Delete this quest for good?');"
+      >
+        <div class="col-12 col-md-6">
+          <label for="confirm_slug" class="form-label">
+            Type the slug <code>{{ quest.slug }}</code> to confirm
+          </label>
+          <input
+            id="confirm_slug"
+            name="confirm_slug"
+            class="form-control"
+            autocomplete="off"
+            required
+          >
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-danger">Delete quest</button>
+        </div>
+      </form>
+    </div>
+  </section>
 {% endblock %}
 
 {% block scripts %}

@@ -118,6 +118,14 @@ UI = {
         'hi': 'जल्द आ रहा है',
         'ru': 'Скоро',
     },
+        'status_in_work': {
+        'en': 'Under development',
+        'pt': 'Em desenvolvimento',
+        'de': 'In Arbeit',
+        'es': 'En desarrollo',
+        'hi': 'विकास जारी है',
+        'ru': 'В работе',
+    },
 
     # ---- страница квеста -------------------------------------------------
     'route': {

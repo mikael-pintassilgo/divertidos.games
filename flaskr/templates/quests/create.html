@@ -44,6 +44,21 @@
       >
     </div>
 
+    <div class="col-12 col-md-6">
+      <label for="visibility" class="form-label">Status</label>
+      <select id="visibility" name="visibility" class="form-select">
+        <option value="public" {% if form.get('visibility', 'public') == 'public' %}selected{% endif %}>
+          Public: shown in the quest list
+        </option>
+        <option value="private" {% if form.get('visibility') == 'private' %}selected{% endif %}>
+          Private: not in the list, opens by direct link
+        </option>
+        <option value="in_progress" {% if form.get('visibility') == 'in_progress' %}selected{% endif %}>
+          In progress: in the list, but cannot be started
+        </option>
+      </select>
+    </div>
+
     <div class="col-6 col-md-3">
       <label for="price" class="form-label">Price, €</label>
       <input

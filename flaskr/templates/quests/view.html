@@ -21,7 +21,12 @@
     </div>
   </div>
   {# Сначала заголовок #}
-  <h1 class="h2">{{ quest.title }}</h1>
+  <h1 class="h2">
+    {{ quest.title }}
+    {% if quest.visibility == 'private' and quest_can_edit() %}
+      <span class="badge text-bg-secondary fs-6 align-middle">Private</span>
+    {% endif %}
+  </h1>
 {% endblock %}
 
 {% block content %}
@@ -87,6 +92,11 @@
           <span class="badge text-bg-secondary fs-6">
             {{ qt('status_soon') }}
           </span>
+        {% elif quest.visibility == 'in_progress' and not quest_can_edit() %}
+          {# Квест «в работе»: обычному игроку начать или продолжить нельзя #}
+          <span class="badge text-bg-secondary fs-6">
+            {{ qt('status_in_work') }}
+          </span>
         {% elif paid %}
           {# Платный квест: сначала «Оплатить», цена справа от кнопки.
              Оплата пока не реализована — кнопка ничего не делает. #}
@@ -111,6 +121,12 @@
             {{ qt('btn_continue') if status == 'progress'
                else qt('btn_start') }}
           </a>
+        {% endif %}
+        {# Редактору квест доступен, а надпись стоит справа от кнопки #}
+        {% if quest.visibility == 'in_progress' and quest_can_edit() %}
+          <span class="badge text-bg-secondary fs-6">
+            {{ qt('status_in_work') }}
+          </span>
         {% endif %}
       </div>
     </div>

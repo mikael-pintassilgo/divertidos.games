@@ -9,6 +9,7 @@
   * загадка связана с заданием через riddle_id (колонка «Riddle ID»);
   * порядок загадок в квесте — поле riddle_order.
 Если у загадки несколько заданий, игроку показывается случайное.
+Необязательный ключ квеста 'visibility' ('public' по умолчанию или 'private').
 Необязательный ключ 'image' (имя файла в static/img/quests/) у загадки и
 задания включает фото на экране «правильно» и на экране с фактом.
 """
@@ -740,11 +741,12 @@ def load(db):
     for quest in QUESTS:
         db.execute(
             'INSERT INTO wq_quest '
-            '(id, city_id, slug, image, distance_m, duration_min, price) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?)',
+            '(id, city_id, slug, image, distance_m, duration_min, price, '
+            'visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             (
                 quest['id'], quest['city_id'], quest['slug'], quest['image'],
                 quest['distance_m'], quest['duration_min'], quest['price'],
+                quest.get('visibility', 'public'),
             ),
         )
         db.executemany(
