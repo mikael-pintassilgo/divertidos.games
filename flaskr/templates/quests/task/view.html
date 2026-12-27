@@ -52,7 +52,7 @@
         {% elif step == 'riddle_ok' %}
           {# ---- Загадка отгадана --------------------------------------- #}
           <div class="card-body text-center d-flex flex-column
-                      justify-content-center py-5">
+                      justify-content-center py-4">
             <p class="fs-5 mb-1">{{ qt('correct') }}</p>
             <p class="text-secondary mb-3">
               {{ qt('points_earned', n=gain, max=quest_step_points) }}
@@ -70,6 +70,32 @@
 
         {% elif step == 'fact' %}
           {# ---- Информация после задания ------------------------------- #}
+          <div class="card-body text-center d-flex flex-column
+                      justify-content-center py-0 mt-5">
+            <p class="fs-5 mb-1">{{ qt('correct') }}</p>
+            <p class="text-secondary mb-3">
+              {{ qt('points_earned', n=gain, max=quest_step_points) }}
+            </p>
+            <div class="text-dark">{{ icon_check() }}</div>
+            {% if photo %}
+              <img
+                src="{{ photo }}"
+                alt=""
+                class="img-fluid rounded mt-4 mx-auto"
+              >
+            {% endif %}
+          
+          </div>
+          <div class="card-body py-4">
+            <p>{{ texts.fact }}</p>
+            {% if texts.season %}
+              <p class="small text-secondary mb-0">
+                {{ qt('season') }}: {{ texts.season }}
+              </p>
+            {% endif %}
+          </div>
+          {# ---- Информация после задания ------------------------------- #}
+          <!--
           {{ progress_badge(step_number, steps_total, quest_points) }}
           {% if photo %}
             <img src="{{ photo }}" alt="" class="img-fluid w-100">
@@ -87,7 +113,7 @@
                 {{ qt('season') }}: {{ texts.season }}
               </p>
             {% endif %}
-          </div>
+          </div>-->
           {{ next_bar() }}
 
         {% else %}
