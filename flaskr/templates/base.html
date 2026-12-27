@@ -57,6 +57,8 @@
 
   <div class="container">
 
+    {# Верхнее меню; страницы могут его скрыть, переопределив блок navbar #}
+    {% block navbar %}
     <nav
       class="navbar sticky-top navbar-expand-lg bg-dark"
       data-bs-theme="dark"
@@ -175,6 +177,7 @@
         </div>
       </div>
     </nav>
+    {% endblock %}
 
     <div class="row">
       <div class='col-auto'>
